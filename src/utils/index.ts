@@ -10,22 +10,18 @@ export const getPageTitle = async (url: string) => {
 };
 
 export const parseEmoticon = (string: string) => {
-	if (string) {
-		const emoticons = string.match(/\(.*?\)/g);
-		if (emoticons && emoticons.length >= 1) {
-			const matches =
-				emoticons &&
-				emoticons.map((item) => {
-					const emoticon = item.replace(/[()]/g, '');
-					if (emoticon.length < 15) {
-						return emoticon;
-					}
-				});
-			return matches;
-		}
-	} else {
+	if (!string) {
 		return null;
 	}
+	const emoticons = string.match(/\(.*?\)/g);
+	if (!emoticons) {
+		return null;
+	}
+	// Emoticons are (word) up to 15 characters; anything longer is ordinary
+	// parenthesised prose and is dropped rather than kept as an empty slot.
+	return emoticons
+		.map((item) => item.replace(/[()]/g, ''))
+		.filter((emoticon) => emoticon.length < 15);
 };
 
 export const parseMention = (string: string | undefined) => {

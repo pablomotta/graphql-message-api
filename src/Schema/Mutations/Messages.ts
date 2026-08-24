@@ -13,34 +13,37 @@ export const PARSE_MESSAGE = {
 	args: {
 		message: { type: GraphQLString },
 	},
-	async resolve(_: any, args: IData) {
+	async resolve(_: unknown, args: { message: string }): Promise<IData> {
 		const { message } = args;
-		console.log(message);
 
-		try {
-			const mentions = parseMention(message);
-			console.log(mentions);
-			const emoticons = parseEmoticon(message);
-			console.log(emoticons);
-			const urls = parseUrl(message);
-			console.log(urls);
-			const links = await urls?.map(async (url) => {
-				const linkData = await getPageTitle(url);
-				return linkData;
-			});
-			console.log(links);
+		const mentions = parseMention(message);
+		const emoticons = parseEmoticon(message);
+		const urls = parseUrl(message);
 
-			let newMessage: IData = {
-				id: data.length + 1,
-				message: message,
-			};
-			if (mentions) newMessage.mentions = mentions;
-			if (emoticons) newMessage.emoticons = emoticons as string[];
-			if (links) newMessage.links = links as any;
+		// Each URL is resolved to its page title; a failure on one link must
+		// not fail the whole message, so unreachable URLs keep a null title.
+		const links = urls
+			? await Promise.all(
+					urls.map(async (url) => {
+						try {
+							return await getPageTitle(url);
+						} catch {
+							return { url, title: null };
+						}
+					})
+			  )
+			: undefined;
 
-			return args;
-		} catch (error) {
-			console.error(error);
-		}
+		const parsed: IData = {
+			id: data.length + 1,
+			message,
+			...(mentions && { mentions }),
+			...(emoticons && { emoticons }),
+			...(links && { links }),
+		};
+
+		data.push(parsed);
+
+		return parsed;
 	},
 };
